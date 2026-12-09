@@ -59,6 +59,7 @@ class ExchangeView(APIView):
             "sources": data.get("sources", []),
             "rules": data.get("rules", []),
             "bayes_probability": data.get("bayes_probability"),
+            "ml_result": data.get("ml_result", {}),
         }
         Message.objects.create(
             conversation=conversation,
@@ -71,6 +72,20 @@ class ExchangeView(APIView):
             session_id=data["session_id"],
             details=metadata,
         )
+        ml_result = data.get("ml_result", {})
+        if ml_result.get("used"):
+            AuditLog.objects.create(
+                event="ml_tool_invocation",
+                session_id=data["session_id"],
+                details={
+                    "tool": ml_result.get("tool"),
+                    "reason": ml_result.get("reason"),
+                    "prediction": ml_result.get("prediction"),
+                    "probability": ml_result.get("probability"),
+                    "confidence": ml_result.get("confidence"),
+                    "assumptions": ml_result.get("assumptions", []),
+                },
+            )
         return Response(
             {"status": "stored", "conversation_id": conversation.id},
             status=status.HTTP_201_CREATED,

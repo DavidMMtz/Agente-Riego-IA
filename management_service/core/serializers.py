@@ -44,3 +44,4 @@ class ExchangeSerializer(serializers.Serializer):
     sources = serializers.ListField(child=serializers.CharField(), required=False)
     rules = serializers.ListField(child=serializers.CharField(), required=False)
     bayes_probability = serializers.FloatField(allow_null=True, required=False)
+    ml_result = serializers.JSONField(required=False)

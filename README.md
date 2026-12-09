@@ -1,12 +1,6 @@
-# 🌱 AgroRiego — Agente Inteligente de Riego
+# Agente Inteligente de Riego
 
-![Pruebas](https://github.com/D3vo1/Agente-Riego-IA/actions/workflows/tests.yml/badge.svg)
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Django](https://img.shields.io/badge/Django%20REST-092E20?logo=django&logoColor=white)
-![LangChain](https://img.shields.io/badge/LangChain-1C3C3C?logo=langchain&logoColor=white)
-
-Proyecto académico del Entregable 2 de IA Agéntica (2026). AgroRiego combina un modelo alojado en Groq con recuperación de conocimiento, reglas explicables y un módulo probabilístico. FastAPI atiende las consultas del agente y Django REST Framework conserva conversaciones, reglas y auditoría.
+Proyecto academico del Entregable 3 de IA Agentica. AgroRiego combina un modelo alojado en Groq con recuperacion de conocimiento, reglas explicables, un modulo probabilistico y una red neuronal MLP entrenada. FastAPI atiende las consultas del agente y Django REST Framework conserva conversaciones, reglas y auditoria de herramientas.
 
 ## Funciones implementadas
 
@@ -17,22 +11,16 @@ Proyecto académico del Entregable 2 de IA Agéntica (2026). AgroRiego combina u
 - Pipeline de ingesta, division en fragmentos y embeddings reproducibles.
 - Sistema basado en reglas para humedad, temperatura, lluvia, suelo y seguridad.
 - Estimacion bayesiana simple de necesidad de riego.
+- Red neuronal `MLPClassifier` para predecir `REGAR` o `NO_REGAR`.
+- Tool estructurada de LangChain invocada cuando existen humedad y temperatura validas.
+- Dataset sintetico reproducible, division entrenamiento/prueba y metricas verificables.
+- Endpoint independiente `POST /ml/predict` para demostrar el modelo sin consumir Groq.
+- Registro en Django de cuando, por que y con que resultado se utilizo la tool.
 - Fuentes, reglas y probabilidad incluidas en la respuesta JSON.
 - Microservicio Django/DRF con conversaciones, mensajes, reglas, documentos y auditoria.
 - Panel administrativo de Django.
 - Registro tolerante a fallos desde FastAPI hacia Django.
 - Pruebas automatizadas de API, RAG, reglas, Bayes y Django.
-
-### Mejoras posteriores a la entrega
-
-- **Extracción de datos más robusta.** Reconoce negaciones ("no hay lluvia esperada"), separa la humedad relativa o ambiental de la del suelo, no confunde "temporada 2026" con una temperatura, acepta plurales y acentos, y entiende "probabilidad de lluvia 80 %" o "34 °C".
-- **Regla de seguridad R-SEG-01 más amplia.** Detecta cualquier orden de abrir, encender o activar válvulas, bombas o riego, en singular o plural. No se puede desactivar.
-- **Cultivos no reconocidos.** La regla R-DAT-02 avisa cuando el cultivo no está en la base de conocimiento en lugar de ignorarlo.
-- **Datos acumulados por conversación.** El usuario puede dar cultivo, suelo y humedad en mensajes distintos; la respuesta incluye `facts` y `missing_data`.
-- **Reglas configurables desde Django.** FastAPI lee `/api/rules/` (cada `RULES_REFRESH_SECONDS`) y deja de aplicar las reglas con `enabled = false`.
-- **RAG más preciso.** Los embeddings ignoran palabras vacías y acentos, y `RAG_MAX_DISTANCE` descarta fragmentos sin relación con la pregunta.
-- **API de gestión protegida.** Con `MANAGEMENT_API_KEY` definida, Django exige la cabecera `X-API-Key`; `DJANGO_DEBUG` y `DJANGO_ALLOWED_HOSTS` se leen de `.env`.
-- **Operación.** Los fallos de arranque e integración quedan en el log, la memoria se limita a `MAX_SESSIONS` conversaciones y las dependencias tienen versiones fijas.
 
 ## Arquitectura
 
@@ -44,6 +32,7 @@ FastAPI :8000 ---- LangChain ---- Groq
    |  |                 |
    |  +---- Reglas -----+
    |  +---- Bayes ------+
+   |  +---- MLP tool ---+---- models/irrigation_mlp.joblib
    |  +---- Chroma/RAG -+---- knowledge/*.md
    |
    +---- HTTP JSON ---- Django/DRF :8001 ---- SQLite
@@ -53,22 +42,22 @@ FastAPI puede responder aunque Django no este disponible. En ese caso, `manageme
 
 ## Instalacion en Windows
 
-1. Clona el repositorio o extrae el ZIP.
-2. Abre PowerShell dentro de la carpeta del proyecto.
+1. Extrae completamente el ZIP.
+2. Abre PowerShell dentro de `agente-riego-ia`.
 3. Ejecuta:
 
 ```powershell
-.\scripts\instalar.bat
+.\instalar.bat
 ```
 
-El instalador crea `.venv`, instala dependencias, prepara SQLite, ejecuta las migraciones e indexa la carpeta `knowledge` en Chroma.
+El instalador crea `.venv`, instala dependencias, prepara SQLite, genera el dataset sintetico, entrena la red neuronal e indexa la carpeta `knowledge` en Chroma.
 
 4. Abre `.env` y reemplaza `GROQ_API_KEY` por una clave personal.
 5. Confirma que `GROQ_MODEL` exista en tu cuenta de Groq.
 6. Inicia ambos microservicios:
 
 ```powershell
-.\scripts\iniciar_todo.bat
+.\iniciar_todo.bat
 ```
 
 Se abre Django en una segunda terminal y FastAPI permanece en la terminal principal.
@@ -80,6 +69,7 @@ Se abre Django en una segunda terminal y FastAPI permanece en la terminal princi
 | Chatbot | http://127.0.0.1:8000 |
 | Swagger FastAPI | http://127.0.0.1:8000/docs |
 | Salud FastAPI | http://127.0.0.1:8000/health |
+| Prueba ML | `POST http://127.0.0.1:8000/ml/predict` |
 | API Django | http://127.0.0.1:8001/api/ |
 | Administracion Django | http://127.0.0.1:8001/admin/ |
 
@@ -96,7 +86,7 @@ Con el entorno virtual activado:
 Agrega o edita archivos `.md` o `.txt` en `knowledge` y ejecuta:
 
 ```powershell
-.\scripts\ingerir_conocimiento.bat
+.\ingerir_conocimiento.bat
 ```
 
 El proceso reconstruye la coleccion local. No subas `data/chroma` al repositorio; se genera nuevamente a partir de los documentos.
@@ -120,9 +110,13 @@ La respuesta contiene:
   "sources": ["02_suelos_sustratos.md"],
   "rules_fired": ["R-HUM-01", "R-TEMP-01", "R-CLIMA-02", "R-SUELO-01"],
   "bayes_probability": 0.9,
+  "ml_prediction": "REGAR",
+  "ml_probability": 0.96,
+  "ml_confidence": 0.96,
+  "ml_tool_used": true,
+  "ml_tool_reason": "Se invoco la red neuronal porque existen datos suficientes.",
+  "ml_assumptions": [],
   "reasoning": ["Explicaciones del motor"],
-  "facts": {"cultivo": "tomate", "suelo": "arenoso", "humedad_suelo": 18.0, "temperatura": 34.0, "lluvia_esperada": false},
-  "missing_data": [],
   "management_logged": true
 }
 ```
@@ -138,11 +132,32 @@ FastAPI envia a `POST http://127.0.0.1:8001/api/exchanges/`:
   "answer": "Respuesta del agente",
   "sources": ["archivo.md"],
   "rules": ["R-HUM-01"],
-  "bayes_probability": 0.8
+  "bayes_probability": 0.8,
+  "ml_result": {
+    "used": true,
+    "tool": "predict_irrigation_with_neural_network",
+    "prediction": "REGAR",
+    "probability": 0.92,
+    "confidence": 0.92
+  }
 }
 ```
 
-Django crea o recupera la conversacion, almacena dos mensajes y registra un evento de auditoria.
+Django crea o recupera la conversacion, almacena dos mensajes y registra un evento de auditoria. Cuando la red neuronal se utiliza, tambien crea un evento `ml_tool_invocation` con el motivo, supuestos y resultado.
+
+## Red neuronal del Entregable 3
+
+El modelo es un perceptron multicapa `MLPClassifier` con dos capas ocultas de 18 y 8 neuronas. Sus entradas son humedad del suelo, temperatura, humedad ambiental, probabilidad de lluvia, horas desde el ultimo riego, cultivo y suelo.
+
+El dataset incluido contiene 4,000 registros sinteticos generados de forma reproducible. Sirve para demostrar el ciclo completo de machine learning, pero no representa ensayos de campo. Antes de conectar bombas o valvulas debe sustituirse o calibrarse con mediciones reales y validacion agronomica.
+
+Para regenerar los datos y volver a entrenar:
+
+```powershell
+.\entrenar_modelo.bat
+```
+
+Las metricas se guardan en `models/irrigation_mlp_metrics.json` y el modelo serializado en `models/irrigation_mlp.joblib`.
 
 ## API de gestion
 
@@ -168,47 +183,28 @@ Las pruebas del agente no consumen la API de Groq. Para una demostracion complet
 
 ```text
 agente-riego-ia/
-├── app/                         FastAPI, agente, RAG, reglas y Bayes
+├── app/                         FastAPI, agente, RAG, reglas, Bayes y tool ML
+├── data/ml/                     Dataset sintetico reproducible
 ├── knowledge/                   Base documental indexable
-├── management_service/          Django y Django REST Framework
+├── models/                      Red neuronal entrenada y metricas
+├── scripts/                     Generacion de datos y entrenamiento
+├── management_service/         Django y Django REST Framework
+├── docs/                        Arquitectura, modelo y Scrum
 ├── tests/                       Pruebas del agente
-├── scripts/                     Instalación y arranque en Windows (.bat)
-├── docs/
-│   ├── actividades/             Entregables de diseño de las actividades 1 a 4
-│   ├── entregable-2/            Documentación del Entregable 2
-│   └── guias/                   Guías de instalación
-├── .github/                     CI y plantillas de issues y Pull Requests
-├── CONTRIBUTING.md              Flujo de ramas y reglas para contribuir
+├── instalar.bat
+├── iniciar.bat
+├── iniciar_gestion.bat
+├── iniciar_todo.bat
+├── ingerir_conocimiento.bat
 ├── .env.example
 └── requirements.txt
 ```
-
-## Cómo contribuir
-
-El equipo trabaja con dos ramas principales: `main` (versiones estables) y `development` (integración). Todo cambio entra por Pull Request hacia `development`. Lee [CONTRIBUTING.md](CONTRIBUTING.md) antes de empezar.
 
 ## Limitaciones
 
 - Los embeddings por hashing priorizan ejecucion local y reproducible; no sustituyen un modelo semantico entrenado para produccion.
 - Los umbrales de reglas y razones de verosimilitud de Bayes son demostrativos.
+- La red neuronal fue entrenada con datos sinteticos y no debe accionar riego real sin calibracion local.
 - SQLite es apropiado para la entrega academica, no para alta concurrencia.
-- La API de gestión solo se protege con una clave compartida; no hay usuarios por agricultor.
-- La extracción de datos usa expresiones regulares; frases muy distintas a los ejemplos pueden no reconocerse.
+- La API de demostracion no implementa autenticacion completa.
 - El agente no controla sensores, bombas o valvulas reales ni consulta clima en tiempo real.
-
-## Documentación del curso
-
-| # | Documento | Tema |
-|---|---|---|
-| 1 | [Fundamentos de IA](docs/actividades/01-fundamentos-ia.docx) | Historia de la IA y modelo lógico del agente |
-| 2 | [Diseño del agente](docs/actividades/02-diseno-del-agente.docx) | Especificación PEAS, agente híbrido BDI y arquitectura inicial |
-| 3 | [Heurística A\*](docs/actividades/03-heuristica-a-estrella.docx) | Planificación del riego entre zonas con búsqueda A\* |
-| 4 | [Scrum y JIRA](docs/actividades/04-scrum-jira.docx) | Backlog, épicas, criterios de aceptación y sprints |
-| — | [Guía de instalación (v1)](docs/guias/guia-instalacion.docx) | Instalación del primer entregable |
-| E2 | [Documentación del Entregable 2](docs/entregable-2/Documentacion_Entregable2_AgroRiego_IA.docx) | RAG, reglas, Bayes y microservicios |
-| E2 | [Guía de instalación del Entregable 2](docs/entregable-2/Guia_Instalacion_Entregable2_AgroRiego_IA.docx) | Instalación de ambos servicios |
-| E2 | [Arquitectura](docs/entregable-2/arquitectura_entregable2.md) · [Modelo de conocimiento](docs/entregable-2/modelo_conocimiento.md) · [Sprints 3 y 4](docs/entregable-2/jira_sprints_3_4.md) | Material de apoyo |
-
----
-
-Desarrollado por **David Melgoza** ([@D3vo1](https://github.com/D3vo1)).

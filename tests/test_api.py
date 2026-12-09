@@ -14,6 +14,7 @@ def test_health() -> None:
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert response.json()["ml_ready"] is True
 
 
 def test_home_loads() -> None:
@@ -59,6 +60,25 @@ def test_clear_unknown_session() -> None:
     response = client.delete("/chat/sesion-inexistente")
     assert response.status_code == 200
     assert response.json()["message"] == "La sesión no tenía historial."
+
+
+def test_ml_prediction_endpoint() -> None:
+    response = client.post(
+        "/ml/predict",
+        json={
+            "soil_moisture": 20,
+            "temperature": 35,
+            "air_humidity": 40,
+            "rain_probability": 5,
+            "hours_since_irrigation": 48,
+            "crop": "tomate",
+            "soil": "arenoso",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["prediction"] == "REGAR"
+    assert response.json()["confidence"] > 0.8
+    assert response.json()["algorithm"] == "MLPClassifier"
 
 
 def test_groq_client_can_be_created_without_network_call() -> None:

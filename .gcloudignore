@@ -1,0 +1,15 @@
+# Archivos que NO se suben a Google Cloud al desplegar
+.gcloudignore
+.git
+.gitignore
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/chroma/
+docs/
+tests/
+*.bat
+*.sqlite3
+management_service/

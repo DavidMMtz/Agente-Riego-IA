@@ -1,0 +1,44 @@
+{
+  "dataset_type": "synthetic_academic_prototype",
+  "records": 4000,
+  "training_records": 3200,
+  "test_records": 800,
+  "accuracy": 0.9025,
+  "precision": 0.8091,
+  "recall": 0.8318,
+  "f1": 0.8203,
+  "confusion_matrix": [
+    [
+      544,
+      42
+    ],
+    [
+      36,
+      178
+    ]
+  ],
+  "features": [
+    "soil_moisture",
+    "temperature",
+    "air_humidity",
+    "rain_probability",
+    "hours_since_irrigation",
+    "crop_tomate",
+    "crop_fresa",
+    "crop_maiz",
+    "crop_lechuga",
+    "crop_pepino",
+    "soil_arenoso",
+    "soil_franco",
+    "soil_arcilloso",
+    "soil_sustrato",
+    "soil_fibra_de_coco"
+  ],
+  "algorithm": "MLPClassifier",
+  "hidden_layers": [
+    18,
+    8
+  ],
+  "random_state": 42,
+  "limitations": "Entrenado con datos sinteticos; debe recalibrarse con mediciones locales antes de controlar un sistema de riego real."
+}

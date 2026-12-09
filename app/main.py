@@ -1,9 +1,7 @@
 """API FastAPI del agente conversacional de riego inteligente."""
 
 from contextlib import asynccontextmanager
-import logging
 from pathlib import Path
-import time
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, status
@@ -12,28 +10,15 @@ from fastapi.responses import HTMLResponse
 from app.agent import AgentNotConfiguredError, agent
 from app.config import settings
 from app.management_client import management_client
-from app.schemas import ChatRequest, ChatResponse, HealthResponse, MessageResponse
-
-
-logger = logging.getLogger("agente_riego")
-_rules_checked_at: float | None = None
-
-
-async def refresh_rule_config(force: bool = False) -> None:
-    """Sincroniza las reglas desactivadas en Django, como maximo cada cierto tiempo."""
-
-    global _rules_checked_at
-    now = time.monotonic()
-    if (
-        not force
-        and _rules_checked_at is not None
-        and now - _rules_checked_at < settings.rules_refresh_seconds
-    ):
-        return
-    _rules_checked_at = now
-    disabled = await management_client.fetch_disabled_rules()
-    if disabled is not None:
-        agent.set_disabled_rules(disabled)
+from app.neural_tool import neural_irrigation_tool
+from app.schemas import (
+    ChatRequest,
+    ChatResponse,
+    HealthResponse,
+    MLPredictionRequest,
+    MLPredictionResponse,
+    MessageResponse,
+)
 
 
 @asynccontextmanager
@@ -41,22 +26,18 @@ async def lifespan(_: FastAPI):
     """Prepara el indice documental sin impedir el arranque ante un fallo."""
 
     try:
-        chunks = agent.ensure_knowledge_base()
-        logger.info("Base de conocimiento lista: %s fragmentos.", chunks)
+        agent.ensure_knowledge_base()
     except Exception:
-        logger.exception(
-            "No se pudo preparar la base de conocimiento; el agente respondera sin RAG."
-        )
-    await refresh_rule_config(force=True)
+        pass
     yield
 
 
 app = FastAPI(
     title="Agente Inteligente de Riego",
-    version="2.0.0",
+    version="3.0.0",
     description=(
         "Microservicio academico con RAG, base vectorial Chroma, reglas de "
-        "produccion y razonamiento bayesiano."
+        "produccion, razonamiento bayesiano y una red neuronal como tool."
     ),
     lifespan=lifespan,
 )
@@ -86,6 +67,8 @@ async def health() -> HealthResponse:
         rag_ready=chunk_count > 0,
         knowledge_chunks=chunk_count,
         django_logging_enabled=settings.django_logging_enabled,
+        ml_ready=neural_irrigation_tool.is_ready(),
+        ml_model=str(settings.ml_model_path),
     )
 
 
@@ -99,13 +82,11 @@ async def chat(payload: ChatRequest) -> ChatResponse:
     """Envía un mensaje al agente y devuelve su respuesta."""
 
     session_id = payload.session_id or str(uuid4())
-    await refresh_rule_config()
     try:
         result = await agent.chat(payload.message, session_id)
     except AgentNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Fallo la consulta al modelo de Groq.")
         raise HTTPException(
             status_code=502,
             detail=(
@@ -121,6 +102,15 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         sources=result.sources,
         rules=result.rules_fired,
         bayes_probability=result.bayes_probability,
+        ml_result={
+            "used": result.ml_tool_used,
+            "reason": result.ml_tool_reason,
+            "prediction": result.ml_prediction,
+            "probability": result.ml_probability,
+            "confidence": result.ml_confidence,
+            "assumptions": result.ml_assumptions,
+            "tool": "predict_irrigation_with_neural_network",
+        },
     )
     return ChatResponse(
         answer=result.answer,
@@ -129,10 +119,44 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         sources=result.sources,
         rules_fired=result.rules_fired,
         bayes_probability=result.bayes_probability,
+        ml_prediction=result.ml_prediction,
+        ml_probability=result.ml_probability,
+        ml_confidence=result.ml_confidence,
+        ml_tool_used=result.ml_tool_used,
+        ml_tool_reason=result.ml_tool_reason,
+        ml_assumptions=result.ml_assumptions,
         reasoning=result.reasoning,
-        facts=result.facts,
-        missing_data=result.missing_data,
         management_logged=logged,
+    )
+
+
+@app.post(
+    "/ml/predict",
+    response_model=MLPredictionResponse,
+    tags=["Machine Learning"],
+)
+async def predict_with_neural_network(
+    payload: MLPredictionRequest,
+) -> MLPredictionResponse:
+    """Permite demostrar la red neuronal de manera independiente a Groq."""
+
+    result = neural_irrigation_tool.predict_explicit(payload.model_dump())
+    if (
+        not result.used
+        or result.prediction is None
+        or result.probability is None
+        or result.confidence is None
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail=result.error or result.reason,
+        )
+    return MLPredictionResponse(
+        prediction=result.prediction,
+        irrigation_probability=result.probability,
+        confidence=result.confidence,
+        algorithm=result.algorithm or "MLPClassifier",
+        explanation=result.explanation,
     )
 
 

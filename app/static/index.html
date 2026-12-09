@@ -28,7 +28,7 @@
   <main>
     <header>
       <h1>🌱 AgroRiego IA</h1>
-      <p>RAG · reglas explicables · razonamiento bayesiano</p>
+      <p>RAG · reglas · Bayes · red neuronal MLP</p>
     </header>
     <section id="messages" aria-live="polite">
       <div class="message agent">Hola. Puedo orientarte sobre humedad, horarios y sistemas de riego. ¿Qué cultivo deseas revisar?</div>
@@ -37,7 +37,7 @@
       <input id="message" maxlength="2000" autocomplete="off" placeholder="Escribe tu pregunta..." required>
       <button id="send" type="submit">Enviar</button>
     </form>
-    <footer>Entregable 2 · Orientación académica; no controla equipos ni consulta sensores reales</footer>
+    <footer>Entregable 3 · Prototipo académico; no controla equipos ni consulta sensores reales</footer>
   </main>
   <script>
     const form = document.querySelector('#chat-form');
@@ -62,16 +62,14 @@
       if (data.bayes_probability !== null && data.bayes_probability !== undefined) {
         lines.push(`Probabilidad bayesiana demostrativa: ${(data.bayes_probability * 100).toFixed(1)} %`);
       }
-      const labels = {
-        cultivo: 'cultivo', cultivo_no_reconocido: 'cultivo no reconocido', suelo: 'suelo',
-        humedad_suelo: 'humedad del suelo', humedad_ambiental: 'humedad ambiental',
-        temperatura: 'temperatura', lluvia_esperada: 'lluvia esperada'
-      };
-      const known = Object.entries(data.facts || {})
-        .filter(([, value]) => value !== null && value !== undefined)
-        .map(([key, value]) => `${labels[key] || key}: ${value === true ? 'sí' : value === false ? 'no' : value}`);
-      if (known.length) lines.push(`Datos considerados: ${known.join(', ')}`);
-      if (data.missing_data?.length) lines.push(`Faltan: ${data.missing_data.join(', ')}`);
+      if (data.ml_tool_used) {
+        lines.push(`Red neuronal: ${data.ml_prediction}`);
+        lines.push(`Probabilidad de requerir riego: ${(data.ml_probability * 100).toFixed(1)} %`);
+        lines.push(`Confianza de la predicción: ${(data.ml_confidence * 100).toFixed(1)} %`);
+        if (data.ml_assumptions?.length) lines.push(`Supuestos ML: ${data.ml_assumptions.join(', ')}`);
+      } else if (data.ml_tool_reason) {
+        lines.push(`Red neuronal no utilizada: ${data.ml_tool_reason}`);
+      }
       if (!lines.length) return;
       const item = document.createElement('div');
       item.className = 'evidence';
