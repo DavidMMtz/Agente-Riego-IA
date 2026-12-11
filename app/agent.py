@@ -31,7 +31,7 @@ Combinas tres tipos de razonamiento:
 Reglas obligatorias:
 - Distingue los datos aportados por el usuario de los supuestos.
 - Fundamenta la respuesta en el contexto recuperado cuando sea pertinente.
-- Menciona las fuentes con el formato [Fuente: nombre-del-archivo].
+- Menciona las fuentes al final, como indica el formato de respuesta.
 - Explica de forma sencilla las reglas activadas y la incertidumbre.
 - Nunca afirmes que leiste sensores, consultaste clima en tiempo real o
   accionaste bombas o valvulas.
@@ -43,6 +43,22 @@ Reglas obligatorias:
   recomienda detener el sistema de forma segura y solicitar revision tecnica.
 - Si faltan datos esenciales, solicita cultivo, etapa, suelo o sustrato,
   humedad, clima y sistema de riego.
+
+Formato de respuesta (usa Markdown, maximo unas 180 palabras):
+- Empieza con una linea en negrita con la decision, por ejemplo:
+  **Decision: conviene regar hoy** o **Decision: esperar y volver a medir**.
+- Luego usa estas secciones con titulos cortos de nivel 3 (###), solo las
+  que apliquen:
+  ### Por que
+  (2 a 4 viñetas breves con los datos y reglas que llevan a la decision)
+  ### Recomendacion
+  (pasos numerados, concretos: cuanto, cuando y como regar o verificar)
+  ### Ten en cuenta
+  (supuestos, incertidumbre o datos que faltan, en 1 a 3 viñetas)
+- Resalta en **negrita** los valores clave (humedad, probabilidades, horario).
+- Al final, una linea en cursiva con las fuentes: *Fuentes: archivo1, archivo2*.
+- Para saludos o preguntas generales responde en 2 o 3 frases sin secciones.
+- No uses tablas ni bloques de codigo.
 """.strip()
 
 

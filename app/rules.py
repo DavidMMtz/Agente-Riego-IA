@@ -85,7 +85,8 @@ class IrrigationRuleEngine:
         )
 
         rain_probability_match = re.search(
-            r"(?:probabilidad\s+de\s+lluvia|lluvia)[^\d]{0,20}"
+            r"(?:probabilidad\s+de\s+lluvia|lluvia)"
+            r"(?:(?!humedad|temperatura|temp\b|horas?\b)[^\d]){0,20}"
             r"(\d{1,3}(?:[.,]\d+)?)\s*%",
             text,
         )

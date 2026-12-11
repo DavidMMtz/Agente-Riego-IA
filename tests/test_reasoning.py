@@ -31,3 +31,11 @@ def test_actuator_request_is_blocked() -> None:
     result = IrrigationRuleEngine().evaluate("Abre la válvula y activa el riego")
     assert "R-SEG-01" in result.fired_rules
     assert any("no acciona" in item for item in result.recommendations)
+
+
+def test_rain_before_moisture_is_not_read_as_rain_probability():
+    facts = IrrigationRuleEngine().extract_facts("Tomate, no se espera lluvia, humedad 18 %")
+
+    assert facts.moisture == 18
+    assert facts.rain_probability is None
+    assert facts.rain_expected is False
